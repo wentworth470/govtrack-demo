@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GovTrack Pro | RL Group Partner Demo</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #060a0f; font-family: system-ui, sans-serif; }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: #0a0f14; }
+    ::-webkit-scrollbar-thumb { background: #2a3a4a; border-radius: 3px; }
+    input::placeholder { color: #2a3a4a; }
+    select option { background: #0a0f14; }
+    @keyframes slideIn { from { transform: translateX(40px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useCallback } = React;
+
+const CONTRACTS = [
+  { id: "W912DR-26-R-0041", title: "Design-Build Construction of Readiness Center Facility", agency: "Dept. of the Army – Army National Guard", category: "Construction / Infrastructure", naics: "236220", postedDate: "2026-03-18", responseDate: "2026-06-25", value: "$12,400,000", setAside: "SDVOSB", placeOfPerformance: "Atlanta, GA", description: "Full design-build services for a new 42,000 SF Readiness Center including site work, utilities, parking, and landscaping. Contractor must be registered in SAM.gov and hold applicable state licenses.", status: "new", score: 94 },
+  { id: "47QTCA26R0012", title: "Enterprise IT Modernization & Cloud Migration Services", agency: "GSA – Federal Acquisition Service", category: "IT / Technology", naics: "541512", postedDate: "2026-03-17", responseDate: "2026-06-15", value: "$8,750,000", setAside: "Small Business", placeOfPerformance: "Washington, DC (Remote Eligible)", description: "Multi-year IDIQ for cloud migration, DevSecOps implementation, and legacy system modernization across multiple federal agencies. AWS and Azure certifications preferred.", status: "new", score: 88 },
+  { id: "36C10B26R0157", title: "Facilities Management & HVAC Maintenance Services", agency: "Dept. of Veterans Affairs", category: "Construction / Infrastructure", naics: "238220", postedDate: "2026-03-15", responseDate: "2026-06-10", value: "$3,200,000", setAside: "SDVOSB", placeOfPerformance: "Augusta, GA", description: "Preventive and corrective maintenance for HVAC, plumbing, and electrical systems at the Charlie Norwood VA Medical Center. Requires on-site presence 5 days/week.", status: "new", score: 96 },
+  { id: "FA8532-26-R-0088", title: "Program Management & Systems Engineering Support", agency: "Dept. of the Air Force – AFLCMC", category: "Professional Services", naics: "541330", postedDate: "2026-03-14", responseDate: "2026-07-01", value: "$22,000,000", setAside: "Unrestricted", placeOfPerformance: "Wright-Patterson AFB, OH", description: "Engineering and technical advisory services supporting aircraft systems sustainment programs. Secret clearance required for key personnel. Multi-year base + option periods.", status: "new", score: 61 },
+  { id: "SPE8E126R0034", title: "Office Supplies & Janitorial Products — BPA", agency: "Defense Logistics Agency", category: "Supplies / Products", naics: "424120", postedDate: "2026-03-13", responseDate: "2026-06-30", value: "$950,000", setAside: "Small Business", placeOfPerformance: "Multiple Locations, CONUS", description: "Blanket Purchase Agreement for office supplies, cleaning products, and breakroom consumables. Delivery within 5 business days to designated military installations.", status: "pursuing", score: 82 },
+  { id: "70RSAT26R00021", title: "Cybersecurity Assessment & Penetration Testing", agency: "Dept. of Homeland Security – CISA", category: "IT / Technology", naics: "541519", postedDate: "2026-03-12", responseDate: "2026-06-18", value: "$4,100,000", setAside: "SDVOSB", placeOfPerformance: "Arlington, VA (Hybrid)", description: "Continuous vulnerability assessments, red team exercises, and security architecture reviews for critical infrastructure protection programs.", status: "watching", score: 79 },
+  { id: "75N98026R00044", title: "Clinical Research & Data Management Services", agency: "NIH – National Cancer Institute", category: "Professional Services", naics: "541714", postedDate: "2026-03-10", responseDate: "2026-06-22", value: "$6,500,000", setAside: "Unrestricted", placeOfPerformance: "Bethesda, MD", description: "Support for clinical trial data collection, regulatory submissions, and biostatistical analysis. GCP certification and FDA submission experience required.", status: "discarded", score: 45 },
+  { id: "N6247326R4019", title: "Marine Infrastructure Repair — Pier & Bulkhead", agency: "Dept. of the Navy – NAVFAC", category: "Construction / Infrastructure", naics: "237990", postedDate: "2026-03-09", responseDate: "2026-06-30", value: "$18,750,000", setAside: "Small Business", placeOfPerformance: "Norfolk, VA", description: "Major rehabilitation of Pier 12 including concrete repairs, fender system replacement, utility upgrades, and structural steel work. Marine construction experience required.", status: "pursuing", score: 91 },
+];
+
+const CAT_COLORS = {
+  "Construction / Infrastructure": { bg: "#1a3a2a", text: "#4ade80", border: "#166534" },
+  "IT / Technology": { bg: "#1e2a4a", text: "#60a5fa", border: "#1d4ed8" },
+  "Professional Services": { bg: "#2d1f4a", text: "#c084fc", border: "#7c3aed" },
+  "Supplies / Products": { bg: "#3a2a1a", text: "#fb923c", border: "#c2410c" },
+};
+const STAT_CFG = {
+  new: { label: "New", color: "#f59e0b", bg: "#292210" },
+  pursuing: { label: "Pursuing", color: "#4ade80", bg: "#0d2118" },
+  watching: { label: "Watching", color: "#60a5fa", bg: "#0d1a2e" },
+  discarded: { label: "Discarded", color: "#6b7280", bg: "#1a1a1a" },
+};
+
+function Score({ score }) {
+  const c = score >= 85 ? "#4ade80" : score >= 65 ? "#f59e0b" : "#f87171";
+  return <div style={{ width:50,height:50,borderRadius:"50%",border:`2px solid ${c}`,background:`${c}18`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 }}><span style={{ fontSize:14,fontWeight:800,color:c,fontFamily:"monospace" }}>{score}</span></div>;
+}
+
+function Card({ c, onSelect, onChange }) {
+  const cat = CAT_COLORS[c.category] || CAT_COLORS["Professional Services"];
+  const st = STAT_CFG[c.status];
+  const days = Math.ceil((new Date(c.responseDate) - new Date()) / 86400000);
+  const sdv = c.setAside === "SDVOSB";
+  return (
+    <div onClick={() => onSelect(c)} style={{ background:"#0f1419", border:`1px solid ${sdv?"#7f1d1d88":"#1e2832"}`, borderRadius:12, padding:"16px 18px", cursor:"pointer", transition:"all 0.15s", position:"relative", overflow:"hidden" }}
+      onMouseEnter={e => { e.currentTarget.style.borderColor = sdv?"#991b1b":"#2a3a4a"; e.currentTarget.style.transform="translateY(-1px)"; }}
+      onMouseLeave={e => { e.currentTarget.style.borderColor = sdv?"#7f1d1d88":"#1e2832"; e.currentTarget.style.transform="translateY(0)"; }}>
+      {sdv && <div style={{ position:"absolute",top:0,left:0,right:0,height:2,background:"linear-gradient(90deg,#991b1b,#dc2626)" }} />}
+      <div style={{ display:"flex",justifyContent:"space-between",gap:10,marginBottom:8 }}>
+        <div style={{ flex:1,minWidth:0 }}>
+          <div style={{ display:"flex",gap:5,flexWrap:"wrap",marginBottom:5 }}>
+            <span style={{ fontSize:9,fontWeight:700,padding:"2px 7px",borderRadius:3,background:cat.bg,color:cat.text,border:`1px solid ${cat.border}`,fontFamily:"monospace",textTransform:"uppercase" }}>{c.category}</span>
+            <span style={{ fontSize:9,fontWeight:600,padding:"2px 7px",borderRadius:3,background:st.bg,color:st.color,border:`1px solid ${st.color}33`,fontFamily:"monospace",textTransform:"uppercase" }}>{st.label}</span>
+            {sdv && <span style={{ fontSize:9,fontWeight:700,padding:"2px 7px",borderRadius:3,background:"#7f1d1d44",color:"#fca5a5",border:"1px solid #991b1b66",fontFamily:"monospace" }}>🎖 SDVOSB</span>}
+          </div>
+          <div style={{ fontSize:13,fontWeight:700,color:"#e8edf2",lineHeight:1.3 }}>{c.title}</div>
+        </div>
+        <Score score={c.score} />
+      </div>
+      <div style={{ fontSize:11,color:"#6b8099",fontFamily:"monospace",marginBottom:8 }}>{c.agency}</div>
+      <div style={{ display:"flex",gap:12,flexWrap:"wrap",marginBottom:10 }}>
+        {[["💰",c.value],["📍",c.placeOfPerformance],["⏰",days>0?`${days}d left`:"Expired"]].map(([icon,val])=>(
+          <span key={val} style={{ fontSize:10,color:days<=14&&icon==="⏰"?"#f87171":"#8aa0b8",fontFamily:"monospace" }}>{icon} {val}</span>
+        ))}
+      </div>
+      <div style={{ display:"flex",gap:5 }} onClick={e=>e.stopPropagation()}>
+        {[{s:"pursuing",label:"✓ Pursue",color:"#4ade80"},{s:"watching",label:"👁 Watch",color:"#60a5fa"},{s:"discarded",label:"✕ Discard",color:"#f87171"}].map(({s,label,color})=>(
+          <button key={s} onClick={()=>onChange(c.id,s)} style={{ padding:"3px 9px",borderRadius:5,fontSize:10,fontWeight:600,border:`1px solid ${c.status===s?color:"#2a3a4a"}`,background:c.status===s?`${color}22`:"transparent",color:c.status===s?color:"#4a6080",cursor:"pointer",fontFamily:"monospace",transition:"all 0.15s" }}
+            onMouseEnter={e=>{if(c.status!==s){e.currentTarget.style.borderColor=color;e.currentTarget.style.color=color;}}}
+            onMouseLeave={e=>{if(c.status!==s){e.currentTarget.style.borderColor="#2a3a4a";e.currentTarget.style.color="#4a6080";}}}
+          >{label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Drawer({ c, onClose, onChange }) {
+  if (!c) return null;
+  const cat = CAT_COLORS[c.category] || CAT_COLORS["Professional Services"];
+  const st = STAT_CFG[c.status];
+  const days = Math.ceil((new Date(c.responseDate) - new Date()) / 86400000);
+  const sdv = c.setAside === "SDVOSB";
+  return (
+    <div style={{ position:"fixed",inset:0,zIndex:100,display:"flex",justifyContent:"flex-end" }}>
+      <div onClick={onClose} style={{ position:"absolute",inset:0,background:"#00000088" }} />
+      <div style={{ position:"relative",width:"min(520px,95vw)",height:"100%",background:"#0a0f14",borderLeft:"1px solid #1e2832",overflowY:"auto",padding:24,display:"flex",flexDirection:"column",gap:16,animation:"slideIn 0.25s ease" }}>
+        {sdv && <div style={{ background:"#7f1d1d33",border:"1px solid #991b1b66",borderRadius:8,padding:"8px 12px",display:"flex",alignItems:"center",gap:8 }}>
+          <span style={{ fontSize:11,color:"#fca5a5",fontFamily:"monospace",fontWeight:700 }}>🎖️ SDVOSB SET-ASIDE — Only RL Group and other SDVOSBs can bid on this contract</span>
+        </div>}
+        <button onClick={onClose} style={{ alignSelf:"flex-end",background:"none",border:"1px solid #2a3a4a",color:"#6b8099",borderRadius:7,padding:"5px 11px",cursor:"pointer",fontSize:12 }}>✕ Close</button>
+        <div style={{ display:"flex",gap:10,alignItems:"flex-start" }}>
+          <Score score={c.score} />
+          <div>
+            <div style={{ display:"flex",gap:5,flexWrap:"wrap",marginBottom:6 }}>
+              <span style={{ fontSize:9,padding:"2px 7px",borderRadius:3,background:cat.bg,color:cat.text,border:`1px solid ${cat.border}`,fontFamily:"monospace",textTransform:"uppercase" }}>{c.category}</span>
+              <span style={{ fontSize:9,padding:"2px 7px",borderRadius:3,background:st.bg,color:st.color,border:`1px solid ${st.color}33`,fontFamily:"monospace",textTransform:"uppercase" }}>{st.label}</span>
+            </div>
+            <div style={{ fontSize:16,fontWeight:800,color:"#e8edf2",lineHeight:1.3 }}>{c.title}</div>
+          </div>
+        </div>
+        <div style={{ background:"#0f1419",border:"1px solid #1e2832",borderRadius:9,padding:14,display:"grid",gridTemplateColumns:"1fr 1fr",gap:10 }}>
+          {[["Solicitation #",c.id],["Est. Value",c.value],["Posted",c.postedDate],["Response Due",c.responseDate],["Set-Aside",c.setAside],["NAICS",c.naics],["Location",c.placeOfPerformance],["Days Left",days>0?`${days} days`:"Expired"]].map(([lbl,val])=>(
+            <div key={lbl}><div style={{ fontSize:9,color:"#4a6080",fontFamily:"monospace",textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:2 }}>{lbl}</div><div style={{ fontSize:11,color:lbl==="Days Left"&&days<=14?"#f87171":"#c8d8e8",fontFamily:"monospace",fontWeight:600 }}>{val}</div></div>
+          ))}
+        </div>
+        <div><div style={{ fontSize:10,color:"#4a6080",fontFamily:"monospace",textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:5 }}>Agency</div><div style={{ fontSize:12,color:"#8aa0b8" }}>{c.agency}</div></div>
+        <div><div style={{ fontSize:10,color:"#4a6080",fontFamily:"monospace",textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:5 }}>Description</div><div style={{ fontSize:12,color:"#c8d8e8",lineHeight:1.7 }}>{c.description}</div></div>
+        <div>
+          <div style={{ fontSize:10,color:"#4a6080",fontFamily:"monospace",textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:7 }}>Update Status</div>
+          <div style={{ display:"flex",gap:7,flexWrap:"wrap" }}>
+            {[{s:"pursuing",label:"✓ Pursue",color:"#4ade80"},{s:"watching",label:"👁 Watch",color:"#60a5fa"},{s:"discarded",label:"✕ Discard",color:"#f87171"},{s:"new",label:"↩ Reset",color:"#f59e0b"}].map(({s,label,color})=>(
+              <button key={s} onClick={()=>onChange(c.id,s)} style={{ padding:"7px 13px",borderRadius:7,fontSize:11,fontWeight:700,border:`1px solid ${c.status===s?color:"#2a3a4a"}`,background:c.status===s?`${color}22`:"#0f1419",color:c.status===s?color:"#6b8099",cursor:"pointer",fontFamily:"monospace",transition:"all 0.15s" }}>{label}</button>
+            ))}
+          </div>
+        </div>
+        <div style={{ padding:"10px 14px",background:"#f59e0b22",border:"1px solid #f59e0b66",borderRadius:9,color:"#f59e0b",fontFamily:"monospace",fontSize:11,fontWeight:700,textAlign:"center" }}>↗ LIVE: sam.gov/opp/{c.id}</div>
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [contracts, setContracts] = useState(CONTRACTS);
+  const [selected, setSelected] = useState(null);
+  const [fStatus, setFStatus] = useState("all");
+  const [fCat, setFCat] = useState("all");
+  const [fSet, setFSet] = useState("all");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState("score");
+
+  const onChange = useCallback((id, status) => {
+    setContracts(p => p.map(c => c.id===id ? {...c,status} : c));
+    setSelected(p => p?.id===id ? {...p,status} : p);
+  }, []);
+
+  const cats = ["all", ...new Set(CONTRACTS.map(c=>c.category))];
+  const sets = ["all", ...new Set(CONTRACTS.map(c=>c.setAside))];
+
+  const filtered = contracts
+    .filter(c => fStatus==="all" || c.status===fStatus)
+    .filter(c => fCat==="all" || c.category===fCat)
+    .filter(c => fSet==="all" || c.setAside===fSet)
+    .filter(c => !search || c.title.toLowerCase().includes(search.toLowerCase()) || c.agency.toLowerCase().includes(search.toLowerCase()))
+    .sort((a,b) => sort==="score" ? b.score-a.score : sort==="value" ? parseInt(b.value.replace(/\D/g,""))-parseInt(a.value.replace(/\D/g,"")) : new Date(b.postedDate)-new Date(a.postedDate));
+
+  const pursuing = contracts.filter(c=>c.status==="pursuing");
+  const pipelineVal = pursuing.reduce((s,c)=>s+parseInt(c.value.replace(/\D/g,"")),0);
+
+  return (
+    <div style={{ minHeight:"100vh",background:"#060a0f",color:"#e8edf2" }}>
+      <Drawer c={selected} onClose={()=>setSelected(null)} onChange={onChange} />
+
+      {/* Header */}
+      <header style={{ borderBottom:"1px solid #1e2832",padding:"0 22px",display:"flex",alignItems:"center",justifyContent:"space-between",height:56,position:"sticky",top:0,background:"#060a0f",zIndex:50 }}>
+        <div style={{ display:"flex",alignItems:"center",gap:10 }}>
+          <div style={{ width:28,height:28,background:"#f59e0b",borderRadius:6,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,fontWeight:900 }}>G</div>
+          <span style={{ fontSize:15,fontWeight:800,color:"#e8edf2" }}>GovTrack<span style={{ color:"#f59e0b" }}> Pro</span></span>
+          <span style={{ fontSize:9,padding:"2px 7px",borderRadius:3,background:"#7f1d1d44",color:"#fca5a5",border:"1px solid #991b1b66",fontFamily:"monospace",fontWeight:700 }}>RL GROUP · SDVOSB</span>
+          <span style={{ fontSize:9,padding:"2px 7px",borderRadius:3,background:"#f59e0b22",color:"#f59e0b",border:"1px solid #f59e0b44",fontFamily:"monospace",fontWeight:700 }}>PARTNER DEMO</span>
+        </div>
+        <span style={{ fontSize:10,color:"#4a6080",fontFamily:"monospace" }}>Last sync: Today, 6:00 AM</span>
+      </header>
+
+      {/* Partner Banner */}
+      <div style={{ background:"#0a1628",borderBottom:"1px solid #1e2832",padding:"9px 22px",display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:6 }}>
+        <span style={{ fontSize:11,color:"#c8d8e8" }}><strong style={{ color:"#e8edf2" }}>Welcome, Partner.</strong>{"  "}This is GovTrack Pro — RL Group's automated contract discovery system. Sample contracts shown. 🎖️ <span style={{ color:"#fca5a5" }}>Red-bordered cards are SDVOSB set-asides</span> — contracts only RL Group can bid on.</span>
+        <span style={{ fontSize:9,color:"#4a6080",fontFamily:"monospace",whiteSpace:"nowrap" }}>CONFIDENTIAL · RL GROUP HOLDINGS</span>
+      </div>
+
+      <div style={{ maxWidth:1080,margin:"0 auto",padding:"20px 18px" }}>
+
+        {/* Stats */}
+        <div style={{ display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:9,marginBottom:20 }}>
+          {[
+            ["Total Opportunities", contracts.length, "#e8edf2"],
+            ["New / Unreviewed", contracts.filter(c=>c.status==="new").length, "#f59e0b"],
+            ["Actively Pursuing", pursuing.length, "#4ade80"],
+            ["SDVOSB Set-Asides", contracts.filter(c=>c.setAside==="SDVOSB").length, "#fca5a5"],
+            ["Pipeline Value", `$${(pipelineVal/1e6).toFixed(1)}M`, "#60a5fa"],
+          ].map(([label,value,color])=>(
+            <div key={label} style={{ background:"#0a0f14",border:"1px solid #1e2832",borderRadius:9,padding:"11px 13px" }}>
+              <div style={{ fontSize:9,color:"#4a6080",fontFamily:"monospace",textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:4 }}>{label}</div>
+              <div style={{ fontSize:20,fontWeight:800,color,fontFamily:"monospace" }}>{value}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Filters */}
+        <div style={{ display:"flex",gap:7,marginBottom:14,flexWrap:"wrap",alignItems:"center" }}>
+          <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search contracts..." style={{ flex:"1 1 160px",padding:"7px 11px",background:"#0a0f14",border:"1px solid #1e2832",borderRadius:7,color:"#e8edf2",fontSize:11,fontFamily:"monospace",outline:"none" }} />
+          {[
+            [fStatus,setFStatus,[["all","All Status"],["new","New"],["pursuing","Pursuing"],["watching","Watching"],["discarded","Discarded"]]],
+            [fCat,setFCat,[["all","All Categories"],...cats.filter(c=>c!=="all").map(c=>[c,c])]],
+            [fSet,setFSet,[["all","All Set-Asides"],...sets.filter(s=>s!=="all").map(s=>[s,s])]],
+            [sort,setSort,[["score","By Score"],["value","By Value"],["date","By Date"]]],
+          ].map(([val,setter,opts],i)=>(
+            <select key={i} value={val} onChange={e=>setter(e.target.value)} style={{ padding:"7px 9px",background:"#0a0f14",border:"1px solid #1e2832",borderRadius:7,color:"#8aa0b8",fontSize:10,fontFamily:"monospace",outline:"none",cursor:"pointer" }}>
+              {opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}
+            </select>
+          ))}
+        </div>
+
+        {/* Tabs */}
+        <div style={{ display:"flex",gap:5,marginBottom:16,flexWrap:"wrap" }}>
+          {[["all","All","#e8edf2"],["new","New","#f59e0b"],["pursuing","Pursuing","#4ade80"],["watching","Watching","#60a5fa"],["discarded","Discarded","#6b7280"]].map(([s,label,color])=>{
+            const count = s==="all" ? filtered.length : filtered.filter(c=>c.status===s).length;
+            const active = fStatus===s;
+            return <button key={s} onClick={()=>setFStatus(s)} style={{ padding:"5px 11px",borderRadius:6,fontSize:10,fontWeight:700,border:`1px solid ${active?color:"#1e2832"}`,background:active?`${color}18`:"transparent",color:active?color:"#4a6080",cursor:"pointer",fontFamily:"monospace",transition:"all 0.15s" }}>{label} <span style={{ opacity:0.7 }}>({count})</span></button>;
+          })}
+        </div>
+
+        <div style={{ fontSize:10,color:"#4a6080",fontFamily:"monospace",marginBottom:11 }}>{filtered.length} OPPORTUNIT{filtered.length!==1?"IES":"Y"} FOUND</div>
+
+        {filtered.length===0
+          ? <div style={{ textAlign:"center",padding:"48px 20px",color:"#4a6080",fontFamily:"monospace" }}><div style={{ fontSize:26,marginBottom:9 }}>◎</div>No contracts match your filters.</div>
+          : <div style={{ display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(300px,1fr))",gap:11 }}>
+              {filtered.map(c=><Card key={c.id} c={c} onSelect={setSelected} onChange={onChange} />)}
+            </div>
+        }
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
